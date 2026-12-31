@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ptn-scoreboard-sim</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..900&family=Sofia+Sans:wght@600;900&display=swap">
+<style>
+:root{--ink:#0d0e11;--linha:#c9c9cc;--ac:#62c6f3;--ae:#1d3fa8;--am:#ffd326;--vm:#cf1f2b}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:500 16px/1.45 Anybody,system-ui,sans-serif;font-stretch:90%}
+header,main{max-width:1180px;margin:auto;padding:0 16px}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding-block:16px}
+h1{font-size:22px;line-height:1.2;margin:0}h2{font-size:18px;line-height:1.2;margin:0 0 12px}
+#quem{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:32px;padding-bottom:40px}
+section{border-top:3px solid var(--ink);padding-top:14px}
+.linha{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+button,input,select,textarea{font:inherit;color:inherit;border:2px solid var(--ink);border-radius:8px;background:#fff}
+button{font-weight:700;min-height:48px;padding:8px 14px;cursor:pointer}button.p{background:var(--ink);color:#fff}
+button:disabled{opacity:.35;cursor:default}button.x{min-height:44px;padding:4px 12px}
+input,select{min-height:48px;padding:6px 10px;width:100%}textarea{width:100%;padding:8px 10px;resize:vertical}
+:focus-visible{outline:3px solid #cf1f2b;outline-offset:2px}
+label{display:block;font-weight:700}label>*{margin-top:4px;font-weight:500}
+.times,.gol{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.times textarea,.gol>div{border-left-width:12px}
+.gol>div{border:2px solid var(--linha);border-left:12px solid;border-radius:8px;padding:12px;display:grid;gap:10px}
+#tempo{font:900 72px/1 "Sofia Sans",sans-serif;font-variant-numeric:tabular-nums}
+#agora{margin:0 0 12px;font-weight:700}
+.curto{width:150px}
+ul,ol{list-style:none;margin:12px 0 0;padding:0}#gols li{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--linha);padding:4px 0}
+#log{max-height:520px;overflow:auto}#log li{border-top:1px solid var(--linha);padding:8px 0}
+#log pre{margin:4px 0 0;font:14px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#log .erro{color:#a5141f;font-weight:700}
+#msg{margin:0 0 20px;padding:12px 16px;border:2px solid var(--ink);border-radius:8px}
+form{max-width:420px;display:grid;gap:12px}
+</style>
+</head>
+<body>
+<header><h1>ptn-scoreboard-sim</h1><div id="quem"><span id="con" role="status">Conectando</span><button class="x" id="sair" hidden>Sair</button></div></header>
+<main style="display:block;padding-bottom:0"><p id="msg" role="alert" hidden></p>
+<form id="entrar" hidden><h2>Entrar como operador</h2><label>E-mail<input id="email" type="email" autocomplete="username" required></label><label>Senha<input id="senha" type="password" autocomplete="current-password" required></label><button class="p">Entrar</button></form></main>
+<main id="painel" hidden>
+  <div style="display:grid;gap:32px;align-content:start">
+  <section><h2>1. Preparar a noite</h2>
+    <div class="times" id="times"></div>
+    <div class="linha"><label class="curto">Jogos<input id="qtd" type="number" min="1" max="30" value="8"></label><label class="curto">Segundos por jogo<input id="dur" type="number" min="10" max="5999" value="360"></label><button class="p" id="preparar">Preparar a noite</button></div>
+    <p>Preparar a noite apaga os gols que estão no placar.</p></section>
+  <section><h2>2. Mudar a tela</h2><p id="agora"></p>
+    <div class="linha"><button id="t-abre">Abertura</button><button id="t-jogo">Jogo</button><button id="t-fim">Encerrar e ver tabela</button><button class="p" id="t-prox">Próximo jogo</button></div>
+    <div class="linha" style="margin-top:12px"><label style="flex:1">Ir para o jogo<select id="qual"></select></label><button id="t-ir">Ir</button></div></section>
+  </div>
+  <div style="display:grid;gap:32px;align-content:start">
+  <section><h2>3. Relógio</h2><div id="tempo">0:00</div>
+    <div class="linha" style="margin-top:12px"><button class="p" id="r-ini">Iniciar a partida</button><button id="r-pau">Pausar</button><button id="r-zer">Zerar</button><button id="r-35">Pular para 0:35</button></div></section>
+  <section><h2>4. Gols</h2><div class="gol" id="marcar"></div>
+    <div class="linha"><button id="g-re">Reenviar o último gol</button></div><ul id="gols"></ul></section>
+  </div>
+  <section style="grid-column:1/-1"><h2>Sinais enviados</h2><p style="margin:0">Cada clique aparece aqui no formato que o outro app precisa enviar.</p><ol id="log"></ol></section>
+</main>
+<script src="config.js"></script>
+<script type="module">
+const $=i=>document.getElementById(i),CFG=window.PTN_FIREBASE;
+const T={ac:'Azul claro',ae:'Azul escuro',am:'Amarelo',vm:'Vermelho'};
+const EX={ac:'Arthur, TG, Marcellinho, Bizzo',ae:'Pinheiro, Pedro Simplício, Marins, PL, Rodrigo Oliveira',am:'Guilherme, Nei Jr., Betto, André',vm:'Sávio, Lukinhas, Isaque, André Jr., Nathan'};
+const CICLO=[['ac','ae'],['am','vm'],['ac','am'],['ae','vm'],['ac','vm'],['ae','am']];
+const msg=t=>{$('msg').textContent=t||'';$('msg').hidden=!t};
+const cria=(t,p={},...f)=>{const e=Object.assign(document.createElement(t),p);e.append(...f);return e};
+for(const k in T){const x=cria('textarea',{id:'j-'+k,rows:3,value:EX[k]});x.style.borderLeftColor=`var(--${k})`;$('times').append(cria('label',{},T[k],x))}
+const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const lista=x=>Object.values(x||{}).filter(v=>v!=null);
+let F,db,P=null,desvio=0,ultimo=null;
+const jogos=()=>lista(P?.noite?.jogos),jogo=()=>P?.tela?.jogo??0,dur=()=>P?.noite?.duracao??360;
+const gasto=()=>Math.min(dur(),(P?.relogio?.gasto||0)+(P?.relogio?.inicio?Math.max(0,Date.now()+desvio-P.relogio.inicio)/1000:0));
+const nomeJogo=i=>{const j=jogos()[i];return j?`Jogo ${i+1}: ${T[j.a]} x ${T[j.b]}`:'Nenhum jogo'};
+
+// Um único lugar envia. PUT troca o caminho inteiro, PATCH troca só os campos citados, DELETE apaga.
+async function envia(metodo,caminho,dados){
+  const li=cria('li',{},cria('b',{textContent:`${new Date().toLocaleTimeString('pt-BR')}  ${metodo} ${caminho}`}));
+  if(dados)li.append(cria('pre',{textContent:JSON.stringify(dados,null,1)}));
+  $('log').prepend(li);
+  try{const r=F.ref(db,caminho);await(metodo==='PUT'?F.set(r,dados):metodo==='PATCH'?F.update(r,dados):F.remove(r))}
+  catch(e){li.append(cria('div',{className:'erro',textContent:'Recusado: '+(/permission/i.test(e.code+e.message)?'sem permissão ou dado fora do formato':e.message)}))}
+}
+const AGORA={'.sv':'timestamp'},ZERO={gasto:0};
+const parado=()=>({gasto:Math.round(gasto()*10)/10});
+const vaiPara=i=>envia('PATCH','/placar',{tela:{fase:'jogo',jogo:i},relogio:ZERO});
+
+$('preparar').onclick=()=>{
+  const times={};for(const k in T){const n=$('j-'+k).value.split(/[,\n]/).map(x=>x.trim().slice(0,40)).filter(Boolean);if(!n.length)return msg(`Escreva os jogadores do time ${T[k].toLowerCase()}.`);times[k]={jogadores:n}}
+  if(!$('qtd').reportValidity()||!$('dur').reportValidity())return;msg();
+  const l=Array.from({length:+$('qtd').value||1},(_,i)=>({a:CICLO[i%6][0],b:CICLO[i%6][1]}));
+  envia('PUT','/placar',{noite:{id:'teste-'+Date.now(),duracao:+$('dur').value,pontos:{vitoria:3,empate:1},times,jogos:l},tela:{fase:'abre',jogo:0},relogio:ZERO});
+};
+$('t-abre').onclick=()=>envia('PATCH','/placar',{tela:{fase:'abre',jogo:jogo()},relogio:parado()});
+$('t-jogo').onclick=()=>envia('PUT','/placar/tela',{fase:'jogo',jogo:jogo()});
+$('t-fim').onclick=()=>envia('PATCH','/placar',{tela:{fase:'fim',jogo:jogo()},relogio:parado()});
+$('t-prox').onclick=()=>vaiPara(jogo()+1);
+$('t-ir').onclick=()=>vaiPara(+$('qual').value);
+$('r-ini').onclick=()=>envia('PUT','/placar/relogio',{...parado(),inicio:AGORA});
+$('r-pau').onclick=()=>envia('PUT','/placar/relogio',parado());
+$('r-zer').onclick=()=>envia('PUT','/placar/relogio',ZERO);
+$('r-35').onclick=()=>envia('PUT','/placar/relogio',{gasto:Math.max(0,dur()-35),...(P?.relogio?.inicio?{inicio:AGORA}:{})});
+function gol(k){const passe=$('p-'+k).value,g={jogo:jogo(),time:k,autor:$('a-'+k).value,...(passe?{passe}:{}),seg:Math.floor(gasto())};
+  ultimo=[F.push(F.ref(db,'placar/gols')).key,g];envia('PUT','/placar/gols/'+ultimo[0],g);$('p-'+k).value='';pinta()}
+$('g-re').onclick=()=>envia('PUT','/placar/gols/'+ultimo[0],ultimo[1]);
+
+let chave='';
+function pinta(){
+  const js=jogos(),J=js[jogo()],fase=P?.tela?.fase,emJogo=fase==='jogo'&&!!J,rola=!!P?.relogio?.inicio;
+  $('agora').textContent=!js.length?'Prepare a noite para começar.':`No telão: ${{abre:'abertura',jogo:'jogo',fim:'tabela e artilheiros'}[fase]||'?'}. ${nomeJogo(jogo())}`;
+  for(const b of['t-abre','t-jogo','t-fim','t-ir'])$(b).disabled=!js.length;
+  $('t-prox').disabled=jogo()>=js.length-1;$('t-jogo').disabled||=emJogo;$('t-fim').disabled||=fase==='fim';
+  $('r-ini').disabled=!emJogo||rola||gasto()>=dur();$('r-pau').disabled=!rola;$('r-zer').disabled=$('r-35').disabled=!emJogo;
+  const c=JSON.stringify([P?.noite?.id,jogo()]);
+  if(c!==chave){chave=c;
+    $('qual').replaceChildren(...js.map((_,i)=>cria('option',{value:i,textContent:nomeJogo(i)})));$('qual').value=jogo();
+    $('marcar').replaceChildren(...(J?[J.a,J.b]:[]).map(k=>{const n=lista(P.noite.times?.[k]?.jogadores),o=v=>cria('option',{value:v,textContent:v||'Sem passe'});
+      const d=cria('div',{},cria('b',{textContent:T[k]}),cria('label',{},'Autor',cria('select',{id:'a-'+k},...n.map(o))),cria('label',{},'Passe',cria('select',{id:'p-'+k},...['',...n].map(o))),cria('button',{className:'p',textContent:'Gol',id:'g-'+k,onclick:()=>gol(k)}));
+      d.style.borderLeftColor=`var(--${k})`;return d}))}
+  for(const k of J?[J.a,J.b]:[])$('g-'+k).disabled=!emJogo;
+  $('g-re').disabled=!ultimo||!P?.gols?.[ultimo[0]];
+  $('gols').replaceChildren(...Object.entries(P?.gols||{}).filter(([,g])=>g.jogo===jogo()).sort((a,b)=>b[1].seg-a[1].seg||(a[0]<b[0]?1:-1)).map(([id,g])=>cria('li',{},cria('span',{textContent:`${mmss(g.seg)} ${T[g.time]}: ${g.autor}${g.passe?`, passe de ${g.passe}`:''}`}),cria('button',{className:'x',textContent:'Desfazer',onclick:()=>envia('DELETE','/placar/gols/'+id)}))));
+}
+setInterval(()=>{$('tempo').textContent=mmss(Math.ceil(dur()-gasto()))},200);
+
+if(!CFG){$('con').textContent='Sem Firebase';msg('Falta configurar o Firebase. Cole a configuração do projeto no arquivo config.js, a mesma usada no telão.')}
+else try{
+  const U='https://www.gstatic.com/firebasejs/13.5.1/';
+  const[A,D,Au]=await Promise.all(['app','database','auth'].map(m=>import(`${U}firebase-${m}.js`)));
+  const app=A.initializeApp(CFG),auth=Au.getAuth(app);F=D;db=D.getDatabase(app);
+  D.onValue(D.ref(db,'.info/serverTimeOffset'),s=>desvio=s.val()||0);
+  D.onValue(D.ref(db,'.info/connected'),s=>$('con').textContent=s.val()?'Conectado':'Sem conexão');
+  D.onValue(D.ref(db,'placar'),s=>{P=s.val();pinta()},()=>msg('Sem permissão para ler /placar. Confira as regras do banco.'));
+  Au.onAuthStateChanged(auth,u=>{$('entrar').hidden=!!u;$('painel').hidden=$('sair').hidden=!u});
+  $('entrar').onsubmit=async e=>{e.preventDefault();msg();try{await Au.signInWithEmailAndPassword(auth,$('email').value,$('senha').value)}catch{msg('Não foi possível entrar. Confira o e-mail e a senha.')}$('senha').value=''};
+  $('sair').onclick=()=>Au.signOut(auth);
+}catch(e){console.error(e);$('con').textContent='Sem conexão';msg('Não foi possível carregar o Firebase. Confira a internet e o config.js.')}
+</script>
+</body>
+</html>
