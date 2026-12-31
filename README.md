@@ -11,12 +11,13 @@ Simulador para testar o [ptn-scoreboard](https://github.com/peladaptn/ptn-scoreb
 2. Entre com um usuário de operador. Quem cria é o dono do projeto, no console do Firebase.
 3. Clique em **Preparar a noite**, depois em **Jogo** e em **Iniciar a partida**.
 
-O simulador usa o mesmo banco do placar oficial: **não use durante uma pelada**, porque preparar a noite apaga os gols.
+O simulador usa o mesmo banco do placar oficial: **não use durante uma pelada**, porque **Aguardar sorteio** e **Preparar a noite** apagam os gols.
 
 ## O que cada parte faz
 
 | Parte | Sinais |
 |---|---|
+| Aguardar sorteio | Limpa o placar e mostra a tela de espera |
 | Preparar a noite | Times, jogadores, quantidade de jogos e segundos por jogo |
 | Mudar a tela | Abertura, jogo, tabela, próximo jogo ou um jogo específico |
 | Relógio | Iniciar, pausar, zerar e pular para 0:35, para ver o fim do jogo |
