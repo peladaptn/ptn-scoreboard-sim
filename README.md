@@ -19,9 +19,9 @@ O simulador usa o mesmo banco do placar oficial: **não use durante uma pelada**
 |---|---|
 | Aguardar sorteio | Limpa o placar e mostra a tela de espera |
 | Preparar a noite | 3 ou 4 times (desmarque o que não joga), jogadores, quantidade de jogos e segundos por jogo |
-| Mudar a tela | Abertura, jogo, tabela, próximo jogo ou um jogo específico |
+| Mudar a tela | Abertura, jogo, tabela, próximo jogo, um jogo específico ou o fim da noite com o campeão escolhido |
 | Relógio | Iniciar, pausar, zerar e pular para 0:35, para ver o fim do jogo |
-| Gols | Marcar com autor e passe, desfazer, e reenviar o último para conferir que não conta duas vezes |
+| Gols | Marcar com autor e passe, gol contra (no fim da lista de autores), desfazer, e reenviar o último para conferir que não conta duas vezes |
 | Sinais enviados | Método, caminho e conteúdo de cada envio, prontos para copiar |
 
 Os confrontos seguem a ordem do todos contra todos e se repetem a partir do 7º jogo, ou do 4º com 3 times.

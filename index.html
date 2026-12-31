@@ -22,6 +22,7 @@ button:disabled{opacity:.35;cursor:default}button.x{min-height:44px;padding:4px 
 input,select{min-height:48px;padding:6px 10px;width:100%}textarea{width:100%;padding:8px 10px;resize:vertical}
 :focus-visible{outline:3px solid #cf1f2b;outline-offset:2px}
 label{display:block;font-weight:700}label>*{margin-top:4px;font-weight:500}
+.x{flex:none}
 .times,.gol{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
 .times textarea,.gol>div{border-left-width:12px}.times textarea:disabled{opacity:.35}
 .vem{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.vem input{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--ink)}
@@ -49,7 +50,8 @@ form{max-width:420px;display:grid;gap:12px}
     <p>Aguardar sorteio limpa o placar e mostra a tela de espera. Preparar a noite envia os times. Os dois apagam os gols que estão no placar.</p></section>
   <section><h2>2. Mudar a tela</h2><p id="agora"></p>
     <div class="linha"><button id="t-abre">Abertura</button><button id="t-jogo">Jogo</button><button id="t-fim">Encerrar e ver tabela</button><button class="p" id="t-prox">Próximo jogo</button></div>
-    <div class="linha" style="margin-top:12px"><label style="flex:1">Ir para o jogo<select id="qual"></select></label><button id="t-ir">Ir</button></div></section>
+    <div class="linha" style="margin-top:12px"><label style="flex:1">Ir para o jogo<select id="qual"></select></label><button id="t-ir">Ir</button></div>
+    <div class="linha" style="margin-top:12px"><label style="flex:1">Campeão<select id="camp"></select></label><button id="t-noite">Encerrar a noite</button></div></section>
   </div>
   <div style="display:grid;gap:32px;align-content:start">
   <section><h2>3. Relógio</h2><div id="tempo">0:00</div>
@@ -99,32 +101,34 @@ $('espera').onclick=()=>envia('DELETE','/placar');
 $('t-abre').onclick=()=>envia('PATCH','/placar',{tela:{fase:'abre',jogo:jogo()},relogio:parado()});
 $('t-jogo').onclick=()=>envia('PUT','/placar/tela',{fase:'jogo',jogo:jogo()});
 $('t-fim').onclick=()=>envia('PATCH','/placar',{tela:{fase:'fim',jogo:jogo()},relogio:parado()});
+$('t-noite').onclick=()=>envia('PATCH','/placar',{tela:{fase:'fim',jogo:jogo(),campeao:$('camp').value},relogio:parado()});
 $('t-prox').onclick=()=>vaiPara(jogo()+1);
 $('t-ir').onclick=()=>vaiPara(+$('qual').value);
 $('r-ini').onclick=()=>envia('PUT','/placar/relogio',{...parado(),inicio:AGORA});
 $('r-pau').onclick=()=>envia('PUT','/placar/relogio',parado());
 $('r-zer').onclick=()=>envia('PUT','/placar/relogio',ZERO);
 $('r-35').onclick=()=>envia('PUT','/placar/relogio',{gasto:Math.max(0,dur()-35),...(P?.relogio?.inicio?{inicio:AGORA}:{})});
-function gol(k){const passe=$('p-'+k).value,g={jogo:jogo(),time:k,autor:$('a-'+k).value,...(passe?{passe}:{}),seg:Math.floor(gasto())};
-  ultimo=[F.push(F.ref(db,'placar/gols')).key,g];envia('PUT','/placar/gols/'+ultimo[0],g);$('p-'+k).value='';pinta()}
+function gol(k){const a=$('a-'+k),contra=!!a.selectedOptions[0]?.dataset.contra,passe=$('p-'+k).value,g={jogo:jogo(),time:k,...(a.value?{autor:a.value}:{}),...(contra?{contra}:passe?{passe}:{}),seg:Math.floor(gasto())};
+  ultimo=[F.push(F.ref(db,'placar/gols')).key,g];envia('PUT','/placar/gols/'+ultimo[0],g);$('p-'+k).value='';if(contra){a.selectedIndex=0;$('p-'+k).disabled=false}pinta()}
 $('g-re').onclick=()=>envia('PUT','/placar/gols/'+ultimo[0],ultimo[1]);
 
 let chave='';
 function pinta(){
   const js=jogos(),J=js[jogo()],fase=P?.tela?.fase,emJogo=fase==='jogo'&&!!J,rola=!!P?.relogio?.inicio;
   $('agora').textContent=!js.length?'No telão: aguardando sorteio. Prepare a noite para começar.':`No telão: ${{abre:'abertura',jogo:'jogo',fim:'tabela e artilheiros'}[fase]||'?'}. ${nomeJogo(jogo())}`;
-  for(const b of['t-abre','t-jogo','t-fim','t-ir'])$(b).disabled=!js.length;
+  for(const b of['t-abre','t-jogo','t-fim','t-ir','t-noite'])$(b).disabled=!js.length;
   $('t-prox').disabled=jogo()>=js.length-1;$('t-jogo').disabled||=emJogo;$('t-fim').disabled||=fase==='fim';
   $('r-ini').disabled=!emJogo||rola||gasto()>=dur();$('r-pau').disabled=!rola;$('r-zer').disabled=$('r-35').disabled=!emJogo;
   const c=JSON.stringify([P?.noite?.id,jogo()]);
+  const v=$('camp').value;$('camp').replaceChildren(...Object.keys(T).filter(k=>P?.noite?.times?.[k]).map(k=>cria('option',{value:k,textContent:T[k]})));if(v&&P?.noite?.times?.[v])$('camp').value=v;
   if(c!==chave){chave=c;
     $('qual').replaceChildren(...js.map((_,i)=>cria('option',{value:i,textContent:nomeJogo(i)})));$('qual').value=jogo();
     $('marcar').replaceChildren(...(J?[J.a,J.b]:[]).map(k=>{const n=lista(P.noite.times?.[k]?.jogadores),o=v=>cria('option',{value:v,textContent:v||'Sem passe'});
-      const d=cria('div',{},cria('b',{textContent:T[k]}),cria('label',{},'Autor',cria('select',{id:'a-'+k},...n.map(o))),cria('label',{},'Passe',cria('select',{id:'p-'+k},...['',...n].map(o))),cria('button',{className:'p',textContent:'Gol',id:'g-'+k,onclick:()=>gol(k)}));
+      const d=cria('div',{},cria('b',{textContent:T[k]}),cria('label',{},'Autor',cria('select',{id:'a-'+k,onchange:e=>$('p-'+k).disabled=!!e.target.selectedOptions[0].dataset.contra},...n.map(o),cria('optgroup',{label:'Gol contra'},...[...lista(P.noite.times?.[k===J.a?J.b:J.a]?.jogadores),''].map(v=>{const x=cria('option',{value:v,textContent:v?v+' (contra)':'Contra, sem nome'});x.dataset.contra=1;return x})))),cria('label',{},'Passe',cria('select',{id:'p-'+k},...['',...n].map(o))),cria('button',{className:'p',textContent:'Gol',id:'g-'+k,onclick:()=>gol(k)}));
       d.style.borderLeftColor=`var(--${k})`;return d}))}
   for(const k of J?[J.a,J.b]:[])$('g-'+k).disabled=!emJogo;
   $('g-re').disabled=!ultimo||!P?.gols?.[ultimo[0]];
-  $('gols').replaceChildren(...Object.entries(P?.gols||{}).filter(([,g])=>g.jogo===jogo()).sort((a,b)=>b[1].seg-a[1].seg||(a[0]<b[0]?1:-1)).map(([id,g])=>cria('li',{},cria('span',{textContent:`${mmss(g.seg)} ${T[g.time]}: ${g.autor}${g.passe?`, passe de ${g.passe}`:''}`}),cria('button',{className:'x',textContent:'Desfazer',onclick:()=>envia('DELETE','/placar/gols/'+id)}))));
+  $('gols').replaceChildren(...Object.entries(P?.gols||{}).filter(([,g])=>g.jogo===jogo()).sort((a,b)=>b[1].seg-a[1].seg||(a[0]<b[0]?1:-1)).map(([id,g])=>cria('li',{},cria('span',{textContent:`${mmss(g.seg)} ${T[g.time]}: ${g.contra?'gol contra'+(g.autor?' de '+g.autor:''):g.autor}${g.passe?`, passe de ${g.passe}`:''}`}),cria('button',{className:'x',textContent:'Desfazer',onclick:()=>envia('DELETE','/placar/gols/'+id)}))));
 }
 setInterval(()=>{$('tempo').textContent=mmss(Math.ceil(dur()-gasto()))},200);
 
